@@ -4,6 +4,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sifr-albarqaa",
   "main": "backend/worker.js",
+  "preview_urls": false,
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./out",

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { LogoMark } from './Logo';
 import type { Site } from '@/lib/types';
+import { kunyaGen } from '@/lib/poem';
 
 export default function Footer({ site }: { site: Site }) {
   const year = new Date().getFullYear().toLocaleString('ar-EG', { useGrouping: false });
@@ -16,7 +17,7 @@ export default function Footer({ site }: { site: Site }) {
             </div>
           </div>
           <p className="mt-5 max-w-sm text-[0.95rem] leading-8 text-ink-2">
-            ديوانٌ مفتوح لقصائد {site.poet_kunya}، {site.poet_short}؛ تُضاف إليه القصائد تباعًا.
+            ديوانٌ مفتوح لقصائد {kunyaGen(site.poet_kunya)}، {site.poet_short}؛ تُضاف إليه القصائد تباعًا.
           </p>
         </div>
         <div>

@@ -74,3 +74,6 @@ export const splitList = (s: string | null | undefined) =>
 
 export const paragraphs = (s: string | null | undefined) =>
   String(s || '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+
+// الكنية مجرورة بعد حرف جر أو مضاف: «أبو البرقاء» ← «أبي البرقاء»
+export const kunyaGen = (k: string) => k.replace(/^(أبو|أبا)(\s)/, 'أبي$2');

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getPoems, getSite } from '@/lib/api';
-import { flatVerses, splitList, paragraphs, verseText } from '@/lib/poem';
+import { flatVerses, splitList, paragraphs, verseText, kunyaGen } from '@/lib/poem';
 import { LogoMark } from '@/components/Logo';
 import Reveal from '@/components/Reveal';
 import PoemCard from '@/components/PoemCard';
@@ -49,7 +49,7 @@ export default async function Home() {
             <p className="mb-3 text-sm font-medium tracking-wide text-sage-deep">{site.site_tagline}</p>
             <h1 className="text-5xl font-bold tracking-tight sm:text-7xl">{site.site_title}</h1>
             <p className="mx-auto mt-5 max-w-xl text-lg leading-9 text-ink-2">
-              قصائد <span className="font-semibold text-ink">{site.poet_kunya}</span>، {site.poet_short}؛ بين العمودي والتفعيلة.
+              قصائد <span className="font-semibold text-ink">{kunyaGen(site.poet_kunya)}</span>، {site.poet_short}؛ بين العمودي والتفعيلة.
             </p>
           </Reveal>
           <Reveal delay={0.3} className="mt-8 flex flex-wrap items-center justify-center gap-3">
