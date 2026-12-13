@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--META-->
+<meta name="theme-color" content="#f6f0e4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#13151b" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css?v=__BUILD__">
+<script src="/theme.js?v=__BUILD__"></script>
+</head>
+<body>
+<a class="skip" href="#app">تخطَّ إلى المحتوى</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/" data-link>
+      <svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2 5 13.4h5.6L9.4 22 19 9.8h-5.8L13.2 2Z"/></svg>
+      <span class="brand-name" data-s="site_title">سِفرُ البرقاء</span>
+    </a>
+    <nav class="nav">
+      <a href="/" data-link data-nav="home">الديوان</a>
+      <a href="/about" data-link data-nav="about">عن الشاعر</a>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="تبديل الوضع الليلي" title="الوضع الليلي">
+        <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z"/></svg>
+        <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="app" tabindex="-1">
+  <div class="loading" aria-live="polite"><span class="spark"></span></div>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div class="orn" aria-hidden="true"><span></span><svg viewBox="0 0 24 24"><path d="M13.2 2 5 13.4h5.6L9.4 22 19 9.8h-5.8L13.2 2Z"/></svg><span></span></div>
+    <p class="foot-title" data-s="site_title">سِفرُ البرقاء</p>
+    <p class="foot-sub"><span data-s="site_tagline">ديوانُ الشاعر أبي البرقاء</span> · <span data-s="poet_short">ميسرة العيساوي</span></p>
+    <p class="foot-note">© <span id="year"></span> — <span data-s="footer_note">جميع القصائد محفوظة الحقوق لشاعرها</span></p>
+  </div>
+</footer>
+
+<div id="selbar" class="selbar" hidden>
+  <span class="selbar-count"></span>
+  <button type="button" data-sel="copy">نسخ</button>
+  <button type="button" data-sel="card">بطاقة</button>
+  <button type="button" data-sel="share">مشاركة</button>
+  <button type="button" data-sel="clear" class="ghost" aria-label="إلغاء التحديد">✕</button>
+</div>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-back" data-close></div>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button class="sheet-x" type="button" data-close aria-label="إغلاق">✕</button>
+    <h3 id="sheetTitle"></h3>
+    <div class="sheet-body"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<noscript><p class="wrap" style="padding:2rem 0">لقراءة الديوان، فعّل JavaScript في متصفحك.</p></noscript>
+<script src="/common.js?v=__BUILD__"></script>
+<script src="/app.js?v=__BUILD__"></script>
+</body>
+</html>
