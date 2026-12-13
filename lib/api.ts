@@ -1,0 +1,47 @@
+// جلب البيانات من الخادم (Cloudflare Worker) مع تخزين مؤقت يُبطَل عند التعديل من لوحة الإدارة
+import 'server-only';
+import type { Poem, PoemSummary, Site } from './types';
+
+export const API = process.env.API_URL || 'https://sifr-albarqaa.altamohlab00200-147.workers.dev';
+export const SITE_URL = process.env.SITE_URL || 'https://sifr-albarqaa.vercel.app';
+
+export const FALLBACK_SITE: Site = {
+  site_title: 'سِفرُ البرقاء',
+  site_tagline: 'ديوانُ الشاعر أبي البرقاء',
+  poet_kunya: 'أبو البرقاء',
+  poet_name: 'ميسرة سعيد فتحي عبدالقادر سالم العيساوي',
+  poet_short: 'ميسرة العيساوي',
+  poet_birth: 'وُلد في ٩ فبراير ٢٠٠٥م، بمحافظة المنوفية في مصر',
+  poet_study: 'يدرس الهندسة في جامعة حرّان، بمدينة شانلي أورفا في تركيا',
+  travels: 'مصر، الجزائر، المملكة العربية السعودية، ليبيا، تركيا، قطر، تونس',
+  hero_verse: '',
+  about: '',
+  footer_note: 'جميع القصائد محفوظة الحقوق لشاعرها',
+  comments_enabled: '1',
+  comments_moderation: '0',
+};
+
+async function get<T>(path: string): Promise<T | null> {
+  try {
+    const res = await fetch(API + path, { next: { revalidate: 120, tags: ['diwan'] } });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`API ${res.status}`);
+    return (await res.json()) as T;
+  } catch (e) {
+    console.error('API error', path, e);
+    if (path.startsWith('/api/poems/')) throw e;
+    return null;
+  }
+}
+
+export async function getSite(): Promise<Site> {
+  return { ...FALLBACK_SITE, ...((await get<Site>('/api/site')) || {}) };
+}
+
+export async function getPoems(): Promise<PoemSummary[]> {
+  return (await get<PoemSummary[]>('/api/poems')) || [];
+}
+
+export async function getPoem(id: number): Promise<Poem | null> {
+  return get<Poem>(`/api/poems/${id}`);
+}

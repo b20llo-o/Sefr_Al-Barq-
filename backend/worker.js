@@ -1,39 +1,6 @@
-// سِفرُ البرقاء — Cloudflare Worker
-// يقدّم واجهة الديوان، وواجهة برمجية للقصائد والإعجابات والتعليقات، ولوحة الإدارة.
-// الملفات الثابتة: إما مضمّنة في الملف (ASSETS، للتطوير المحلي عبر scripts/build.mjs)،
-// أو تُجلب من مستودع GitHub مثبّتةً على إصدار (commit) محدد عبر المتغير ASSET_BASE.
-
-/* global ASSETS, BUILD */
-
-const TYPES = {
-  html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'application/javascript; charset=utf-8',
-  svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg',
-};
-const FILES = ['index.html', 'admin.html', 'style.css', 'admin.css', 'app.js', 'admin.js', 'common.js', 'theme.js', 'favicon.svg', 'icon-180.png', 'og.jpg'];
-const memo = new Map();
-
-function buildId(env) {
-  if (env.ASSET_BASE) return (env.ASSET_BASE.match(/[0-9a-f]{40}/) || [env.ASSET_BASE])[0].slice(0, 10);
-  return BUILD;
-}
-
-async function getAsset(env, path) {
-  if (ASSETS[path]) {
-    const a = ASSETS[path];
-    return { type: a.type, body: a.b64 ? Uint8Array.from(atob(a.body), (c) => c.charCodeAt(0)) : a.body };
-  }
-  const name = path.slice(1);
-  if (!env.ASSET_BASE || !FILES.includes(name)) return null;
-  const url = env.ASSET_BASE + name;
-  if (memo.has(url)) return memo.get(url);
-  const res = await fetch(url, { cf: { cacheTtl: 31536000, cacheEverything: true } });
-  if (!res.ok) return null;
-  const ext = name.split('.').pop();
-  const binary = ext === 'png' || ext === 'jpg';
-  const asset = { type: TYPES[ext], body: binary ? new Uint8Array(await res.arrayBuffer()) : await res.text() };
-  memo.set(url, asset);
-  return asset;
-}
+// سِفرُ البرقاء — Cloudflare Worker (الواجهة البرمجية)
+// يخدم القصائد والإعجابات والتعليقات ولوحة الإدارة من قاعدة D1.
+// الموقع نفسه (Next.js) على Vercel، ويمرّر طلبات /api/* إلى هذا الـWorker.
 
 const DEFAULTS = {
   site_title: 'سِفرُ البرقاء',
@@ -64,22 +31,10 @@ const json = (data, status = 200) =>
   });
 const fail = (error, status = 400) => json({ error }, status);
 
-const SECURITY_HEADERS = {
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'x-frame-options': 'SAMEORIGIN',
-  'content-security-policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-    "font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; " +
-    "base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
-};
-
 export default {
   async fetch(req, env) {
     try {
-      const res = await handle(req, env);
-      for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!res.headers.has(k)) res.headers.set(k, v);
-      return res;
+      return await handle(req, env);
     } catch (e) {
       console.error(e && e.stack ? e.stack : e);
       return fail('حدث خطأ غير متوقع، حاول مرة أخرى', 500);
@@ -93,106 +48,18 @@ async function handle(req, env) {
   const url = new URL(req.url);
   let path = url.pathname;
   if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
-
-  if (path.startsWith('/api/')) return api(req, env, url, path);
-
-  const asset = !path.endsWith('.html') && /^\/[\w.-]+$/.test(path) ? await getAsset(env, path) : null;
-  if (asset) {
-    const body = asset.body;
-    const versioned = url.searchParams.get('v') === buildId(env);
-    return new Response(body, {
-      headers: {
-        'content-type': asset.type,
-        'cache-control': versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=600',
-      },
-    });
+  if (path.startsWith('/api/')) {
+    const res = await api(req, env, url, path);
+    res.headers.set('x-content-type-options', 'nosniff');
+    return res;
   }
-
-  if (path === '/robots.txt')
-    return new Response(`User-agent: *\nDisallow: /admin\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\n`, {
-      headers: { 'content-type': 'text/plain; charset=utf-8' },
-    });
-
-  if (path === '/sitemap.xml') return sitemap(env, url);
-
-  if (path === '/admin')
-    return new Response(withBuild((await getAsset(env, '/admin.html')).body, env), {
-      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' },
-    });
-
-  const m = path.match(/^\/p\/(\d+)$/);
-  if (path === '/' || path === '/about' || m) return page(env, url, m ? Number(m[1]) : null);
-
-  return page(env, url, null, 404);
-}
-
-const withBuild = (html, env) => html.replaceAll('__BUILD__', buildId(env));
-
-const escHtml = (s) =>
-  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
-async function page(env, url, poemId, status = 200) {
-  const s = await getSettings(env);
-  let title = `${s.site_title} — ${s.site_tagline}`;
-  let desc = `${s.site_tagline}: ${s.poet_name}. قصائد عمودية وتفعيلة، تُقرأ وتُشارك.`;
-  if (url.pathname === '/about') {
-    title = `عن الشاعر — ${s.site_title}`;
-    desc = s.about.split('\n')[0];
-  }
-  if (poemId) {
-    const p = await env.DB.prepare("SELECT title, body, form FROM poems WHERE id = ? AND status = 'published'")
-      .bind(poemId)
-      .first();
-    if (p) {
-      title = `${p.title} — ${s.site_title}`;
-      desc = firstVerseText(p.body, p.form) + ` — ${s.poet_kunya}`;
-    } else status = 404;
-  }
-  if (status === 404) title = `صفحة غير موجودة — ${s.site_title}`;
-
-  const meta = [
-    `<title>${escHtml(title)}</title>`,
-    `<meta name="description" content="${escHtml(desc)}">`,
-    `<meta property="og:type" content="${poemId ? 'article' : 'website'}">`,
-    `<meta property="og:site_name" content="${escHtml(s.site_title)}">`,
-    `<meta property="og:title" content="${escHtml(title)}">`,
-    `<meta property="og:description" content="${escHtml(desc)}">`,
-    `<meta property="og:url" content="${escHtml(url.origin + url.pathname)}">`,
-    `<meta property="og:image" content="${url.origin}/og.jpg">`,
-    `<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`,
-    `<meta property="og:locale" content="ar_AR">`,
-    `<meta name="twitter:card" content="summary_large_image">`,
-    `<link rel="canonical" href="${escHtml(url.origin + url.pathname)}">`,
-  ].join('\n');
-
-  const html = withBuild((await getAsset(env, '/index.html')).body, env).replace('<!--META-->', meta);
-  return new Response(html, {
-    status,
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' },
-  });
-}
-
-async function sitemap(env, url) {
-  const { results } = await env.DB.prepare(
-    "SELECT id, updated_at FROM poems WHERE status = 'published' ORDER BY id"
-  ).all();
-  const urls = [`${url.origin}/`, `${url.origin}/about`]
-    .map((u) => `<url><loc>${u}</loc></url>`)
-    .concat(results.map((r) => `<url><loc>${url.origin}/p/${r.id}</loc><lastmod>${r.updated_at.slice(0, 10)}</lastmod></url>`));
-  return new Response(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`,
-    { headers: { 'content-type': 'application/xml; charset=utf-8' } }
-  );
+  // أي صفحة أخرى تُحوَّل إلى الموقع
+  const site = env.SITE_URL || 'https://sifr-albarqaa.vercel.app';
+  const target = path.replace(/^\/p\/(\d+)$/, '/poem/$1');
+  return Response.redirect(site + target + url.search, 301);
 }
 
 // ───────────────────────── أدوات ─────────────────────────
-
-const SEP = /\s*(?:\*{2,}|\||\t+| {3,})\s*/;
-function firstVerseText(body, form) {
-  const line = String(body || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
-  if (form === 'free') return line;
-  return line.split(SEP).filter(Boolean).join(' … ');
-}
 
 async function getSettings(env) {
   const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
@@ -269,8 +136,12 @@ async function isAdmin(req, env) {
   }
 }
 
-const ipHash = async (req, env) =>
-  (await sha256((req.headers.get('cf-connecting-ip') || 'x') + (env.SESSION_SECRET || ''))).slice(0, 22);
+// عنوان الزائر: يمرّره Vercel في x-forwarded-for، وإلا فعنوان الاتصال المباشر
+function clientIp(req) {
+  const fwd = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim();
+  return fwd || req.headers.get('cf-connecting-ip') || 'x';
+}
+const ipHash = async (req, env) => (await sha256(clientIp(req) + (env.SESSION_SECRET || ''))).slice(0, 22);
 
 async function readJson(req) {
   try {

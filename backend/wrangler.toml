@@ -1,5 +1,5 @@
 name = "sifr-albarqaa"
-main = "dist/worker.js"
+main = "worker.js"
 compatibility_date = "2026-11-01"
 
 [[d1_databases]]
@@ -10,3 +10,6 @@ database_id = "f9293a98-7e6e-4d96-b039-6016224634fc"
 # الأسرار (لا تُكتب هنا):
 #   wrangler secret put ADMIN_PASSWORD
 #   wrangler secret put SESSION_SECRET
+
+[vars]
+SITE_URL = "https://sifr-albarqaa.vercel.app"
