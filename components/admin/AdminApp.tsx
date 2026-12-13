@@ -14,7 +14,7 @@ type Tab = 'overview' | 'poems' | 'edit' | 'comments' | 'settings' | 'tools';
 type AdminComment = { id: number; name: string; body: string; created_at: string; approved: number; title: string | null; poem_id: number };
 type Overview = {
   poems: number; drafts: number; views: number; likes: number; comments: number; pending: number;
-  recent_comments: AdminComment[]; top: { id: number; title: string; views: number; likes: number }[];
+  recent_comments: AdminComment[]; build_at: number; top: { id: number; title: string; views: number; likes: number }[];
 };
 
 const METERS = ['الطويل', 'المديد', 'البسيط', 'الوافر', 'الكامل', 'الهزج', 'الرجز', 'الرمل', 'السريع', 'المنسرح', 'الخفيف', 'المضارع', 'المقتضب', 'المجتث', 'المتقارب', 'المتدارك'];
@@ -102,10 +102,8 @@ function Shell({ token, setToken, logout }: { token: string; setToken: (t: strin
     },
     [token, logout]
   );
-  // تحديث صفحات الموقع فورًا بعد التعديل
-  const refreshSite = useCallback(() => {
-    fetch('/revalidate', { method: 'POST', headers: { authorization: `Bearer ${token}` } }).catch(() => {});
-  }, [token]);
+  // يُعيد الخادم بناء الموقع تلقائيًا بعد كل تعديل؛ هنا نكتفي بالتنبيه
+  const refreshSite = useCallback(() => {}, []);
 
   useEffect(() => {
     const onUnload = (e: BeforeUnloadEvent) => {
@@ -207,6 +205,30 @@ function Head({ title, children }: { title: string; children?: React.ReactNode }
   );
 }
 
+const LIVE_NOTE = 'وستظهر في الموقع خلال دقيقتين تقريبًا';
+
+// يعيد بناء صفحات الموقع يدويًا (يحدث ذلك تلقائيًا بعد كل تعديل)
+function PublishButton({ call, at }: { call: Ctx['call']; at: number }) {
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState(at);
+  return (
+    <button
+      className={btn}
+      disabled={busy}
+      title={last ? `آخر تحديث طُلب ${ago(new Date(last).toISOString())}` : undefined}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await call('/api/admin/publish', { method: 'POST' });
+          setLast(Date.now());
+          toast('طُلب تحديث الموقع، وسيكتمل خلال دقيقتين تقريبًا');
+        } catch (e) { toast((e as Error).message); }
+        finally { setBusy(false); }
+      }}
+    >{busy ? 'يُطلب…' : 'تحديث الموقع الآن'}</button>
+  );
+}
+
 // ── نظرة عامة ──
 function OverviewTab({ call, go, setPending, refreshSite }: Ctx) {
   const { data: o, error, reload } = useLoad(() => call<Overview>('/api/admin/overview'), [call]);
@@ -216,6 +238,7 @@ function OverviewTab({ call, go, setPending, refreshSite }: Ctx) {
   return (
     <>
       <Head title="أهلًا بك يا أبا البرقاء">
+        <PublishButton call={call} at={o.build_at} />
         <button className={btnPrimary} onClick={() => go('edit')}>+ قصيدة جديدة</button>
       </Head>
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -352,7 +375,7 @@ function Editor({ call, go, dirty, refreshSite, id: initialId }: Ctx & { id: num
         setIsDirty(false);
         dirty.current = false;
         refreshSite();
-        toast('حُفظت القصيدة');
+        toast(`حُفظت القصيدة، ${LIVE_NOTE}`);
         if (thenView && d.status === 'published') window.open(`/poem/${r.id}`, '_blank');
       } catch (e) {
         toast((e as Error).message);
@@ -579,7 +602,7 @@ function SettingsTab({ call, dirty, refreshSite }: Ctx) {
               await call('/api/admin/settings', { method: 'PUT', body: data });
               dirty.current = false;
               refreshSite();
-              toast('حُفظت الإعدادات');
+              toast(`حُفظت الإعدادات، ${LIVE_NOTE}`);
             } catch (e) { toast((e as Error).message); }
             finally { setBusy(false); }
           }}
@@ -634,7 +657,7 @@ function ToolsTab({ call, refreshSite, setToken }: Ctx) {
               const r = await call<{ imported: number }>('/api/admin/import', { method: 'POST', body: { poems: parsed } });
               setText('');
               refreshSite();
-              toast(`استُوردت ${num(r.imported)} قصيدة`);
+              toast(`استُوردت ${num(r.imported)} قصيدة، ${LIVE_NOTE}`);
             } catch (e) { toast((e as Error).message); }
             finally { setBusy(''); }
           }}

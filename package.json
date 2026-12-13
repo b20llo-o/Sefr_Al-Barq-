@@ -4,8 +4,11 @@
   "description": "سِفرُ البرقاء — ديوان الشاعر أبي البرقاء",
   "scripts": {
     "dev": "next dev",
+    "dev:api": "wrangler dev --port 8787",
+    "db:init": "wrangler d1 execute sifr-albarqaa --local --file=backend/schema.sql",
     "build": "next build",
-    "start": "next start",
+    "preview": "next build && wrangler dev",
+    "deploy": "next build && wrangler deploy",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
@@ -21,7 +24,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9"
+    "typescript": "^5.9",
+    "wrangler": "^4.173.1"
   },
   "engines": {
     "node": ">=20"

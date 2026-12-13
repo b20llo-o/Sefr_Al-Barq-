@@ -1,28 +1,18 @@
 import type { NextConfig } from 'next';
 
-// الواجهة البرمجية وقاعدة البيانات على Cloudflare (Worker + D1). انظر backend/
-const API = process.env.API_URL || 'https://sifr-albarqaa.altamohlab00200-147.workers.dev';
+// يُبنى الموقع صفحاتٍ ثابتة (out/) يخدمها Cloudflare Worker مع الواجهة البرمجية. انظر wrangler.jsonc
+// في التطوير المحلي تُمرَّر طلبات /api/* إلى الـWorker المحلي (API_URL).
+const dev = process.env.NODE_ENV === 'development';
+const API = process.env.API_URL || 'http://127.0.0.1:8787';
 
 const config: NextConfig = {
+  output: dev ? undefined : 'export',
   poweredByHeader: false,
-  async rewrites() {
-    return [{ source: '/api/:path*', destination: `${API}/api/:path*` }];
-  },
-  async redirects() {
-    return [{ source: '/p/:id', destination: '/poem/:id', permanent: true }];
-  },
-  async headers() {
-    return [
-      {
-        source: '/(.*)',
-        headers: [
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-        ],
-      },
-    ];
-  },
+  ...(dev && {
+    async rewrites() {
+      return [{ source: '/api/:path*', destination: `${API}/api/:path*` }];
+    },
+  }),
 };
 
 export default config;

@@ -1,0 +1,24 @@
+// سِفرُ البرقاء على Cloudflare: Worker واحد يخدم صفحات الموقع المبنية (out/) والواجهة البرمجية /api/*.
+// الأسرار (لا تُكتب هنا): ADMIN_PASSWORD و SESSION_SECRET و DEPLOY_HOOK_URL — تُضبط بـ wrangler secret put
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sifr-albarqaa",
+  "main": "backend/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./out",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sifr-albarqaa",
+      "database_id": "f9293a98-7e6e-4d96-b039-6016224634fc"
+    }
+  ],
+  // كل دقيقتين: نشر ما تأجّل من تعديلات. وكل ليلة: تحديث «بيت اليوم» والأرقام.
+  "triggers": { "crons": ["*/2 * * * *", "7 0 * * *"] },
+  "observability": { "enabled": true }
+}

@@ -1,6 +1,6 @@
-// سِفرُ البرقاء — Cloudflare Worker (الواجهة البرمجية)
-// يخدم القصائد والإعجابات والتعليقات ولوحة الإدارة من قاعدة D1.
-// الموقع نفسه (Next.js) على Vercel، ويمرّر طلبات /api/* إلى هذا الـWorker.
+// سِفرُ البرقاء — Cloudflare Worker
+// يخدم صفحات الموقع (Next.js مبنيّ مسبقًا في out/) والواجهة البرمجية /api/* من قاعدة D1.
+// بعد أي تعديل من لوحة الإدارة يطلب إعادة بناء الموقع عبر Workers Builds (DEPLOY_HOOK_URL).
 
 const DEFAULTS = {
   site_title: 'سِفرُ البرقاء',
@@ -32,31 +32,70 @@ const json = (data, status = 200) =>
 const fail = (error, status = 400) => json({ error }, status);
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     try {
-      return await handle(req, env);
+      return await handle(req, env, ctx);
     } catch (e) {
       console.error(e && e.stack ? e.stack : e);
       return fail('حدث خطأ غير متوقع، حاول مرة أخرى', 500);
     }
   },
+  // كل دقيقتين: إن بقي تعديل لم يُنشر بعد، تُطلب إعادة البناء. وكل ليلة: تحديث «بيت اليوم» والأرقام.
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(event.cron === '*/2 * * * *' ? flushBuild(env) : requestBuild(env, true));
+  },
 };
 
 // ───────────────────────── التوجيه ─────────────────────────
 
-async function handle(req, env) {
+async function handle(req, env, ctx) {
   const url = new URL(req.url);
   let path = url.pathname;
   if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
   if (path.startsWith('/api/')) {
-    const res = await api(req, env, url, path);
+    const res = await api(req, env, url, path, ctx);
     res.headers.set('x-content-type-options', 'nosniff');
     return res;
   }
-  // أي صفحة أخرى تُحوَّل إلى الموقع
-  const site = env.SITE_URL || 'https://sifr-albarqaa.vercel.app';
-  const target = path.replace(/^\/p\/(\d+)$/, '/poem/$1');
-  return Response.redirect(site + target + url.search, 301);
+  // الصفحات الثابتة يخدمها Cloudflare مباشرة؛ يصل إلى هنا ما لم يُعثر عليه.
+  if (!env.ASSETS) return new Response('الموقع قيد التحديث، عُد بعد قليل.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '60' } });
+  // قصيدة أُضيفت بعد آخر بناء: تُعرض بصفحة تجلب نصّها مباشرة حتى يكتمل البناء التالي
+  // (ومعها ملفات التنقّل داخل الموقع التي يطلبها Next.js لتلك الصفحة)
+  const live = url.pathname.match(/^\/poem\/\d+(\.txt|\/.+)?\/?$/);
+  if (live && (req.method === 'GET' || req.method === 'HEAD')) {
+    const shell = await env.ASSETS.fetch(new URL('/poem/0' + (live[1] || '') + url.search, url));
+    if (shell.ok) return new Response(shell.body, { status: 200, headers: shell.headers });
+  }
+  const nf = await env.ASSETS.fetch(new URL('/404', url));
+  return new Response(nf.body, { status: 404, headers: nf.headers });
+}
+
+// ───────────────────────── إعادة بناء الموقع ─────────────────────────
+
+const BUILD_GAP = 110 * 1000;
+
+async function triggerBuild(env) {
+  if (!env.DEPLOY_HOOK_URL) return false;
+  const r = await fetch(env.DEPLOY_HOOK_URL, { method: 'POST' });
+  if (!r.ok) console.error('deploy hook', r.status, await r.text());
+  return r.ok;
+}
+
+// يُستدعى بعد كل تعديل: يبني فورًا، أو يؤجّل إن كان بناءٌ قد طُلب قبل لحظات
+async function requestBuild(env, force = false) {
+  const now = Date.now();
+  const last = Number((await getSetting(env, '_build_at')) || 0);
+  if (!force && now - last < BUILD_GAP) {
+    await setSetting(env, '_build_pending', now).run();
+    return;
+  }
+  await env.DB.batch([setSetting(env, '_build_at', now), setSetting(env, '_build_pending', 0)]);
+  await triggerBuild(env);
+}
+
+async function flushBuild(env) {
+  const pending = Number((await getSetting(env, '_build_pending')) || 0);
+  if (pending) await requestBuild(env);
 }
 
 // ───────────────────────── أدوات ─────────────────────────
@@ -166,7 +205,7 @@ const LIST_SQL = `
          (SELECT COUNT(*) FROM comments c WHERE c.poem_id = p.id AND c.approved = 1) AS comments
   FROM poems p`;
 
-async function api(req, env, url, path) {
+async function api(req, env, url, path, ctx) {
   const method = req.method;
   let m;
 
@@ -275,7 +314,10 @@ async function api(req, env, url, path) {
 
   if (path.startsWith('/api/admin/')) {
     if (!(await isAdmin(req, env))) return fail('انتهت الجلسة، سجّل الدخول من جديد', 401);
-    return adminApi(req, env, path, method, url);
+    const res = await adminApi(req, env, path, method, url);
+    // تعديل يغيّر ما يراه الزوار: يُعاد بناء الموقع
+    if (res.ok && method !== 'GET' && /^\/api\/admin\/(poems|import|settings)/.test(path)) ctx.waitUntil(requestBuild(env));
+    return res;
   }
 
   return fail('غير موجود', 404);
@@ -331,6 +373,7 @@ async function adminApi(req, env, path, method, url) {
       pending: c.results[0].pending,
       recent_comments: d.results,
       top: e.results,
+      build_at: Number((await getSetting(env, '_build_at')) || 0),
     });
   }
 
@@ -432,11 +475,17 @@ async function adminApi(req, env, path, method, url) {
     return json({ imported: stmts.length });
   }
 
+  if (path === '/api/admin/publish' && method === 'POST') {
+    await env.DB.batch([setSetting(env, '_build_at', Date.now()), setSetting(env, '_build_pending', 0)]);
+    if (!(await triggerBuild(env))) return fail('تعذّر طلب تحديث الموقع', 502);
+    return json({ ok: true });
+  }
+
   if (path === '/api/admin/export' && method === 'GET') {
     const [poems, comments, settings] = await env.DB.batch([
       env.DB.prepare('SELECT * FROM poems ORDER BY id'),
       env.DB.prepare('SELECT id, poem_id, name, body, approved, created_at FROM comments ORDER BY id'),
-      env.DB.prepare("SELECT key, value FROM settings WHERE key NOT IN ('pw_hash','pw_ver')"),
+      env.DB.prepare("SELECT key, value FROM settings WHERE key NOT IN ('pw_hash','pw_ver') AND key NOT LIKE '\\_%' ESCAPE '\\'"),
     ]);
     return json({
       exported_at: new Date().toISOString(),

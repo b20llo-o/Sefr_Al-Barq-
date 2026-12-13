@@ -1,9 +1,9 @@
-// جلب البيانات من الخادم (Cloudflare Worker) مع تخزين مؤقت يُبطَل عند التعديل من لوحة الإدارة
+// جلب البيانات من الواجهة البرمجية وقت بناء الموقع. أي خطأ يوقف البناء فيبقى الإصدار السابق منشورًا.
 import 'server-only';
 import type { Poem, PoemSummary, Site } from './types';
 
-export const API = process.env.API_URL || 'https://sifr-albarqaa.altamohlab00200-147.workers.dev';
-export const SITE_URL = process.env.SITE_URL || 'https://sifr-albarqaa.vercel.app';
+export const SITE_URL = (process.env.SITE_URL || 'https://sifr-albarqaa.altamohlab00200-147.workers.dev').replace(/\/$/, '');
+export const API = (process.env.API_URL || SITE_URL).replace(/\/$/, '');
 
 export const FALLBACK_SITE: Site = {
   site_title: 'سِفرُ البرقاء',
@@ -21,17 +21,25 @@ export const FALLBACK_SITE: Site = {
   comments_moderation: '0',
 };
 
-async function get<T>(path: string): Promise<T | null> {
-  try {
-    const res = await fetch(API + path, { next: { revalidate: 120, tags: ['diwan'] } });
-    if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`API ${res.status}`);
-    return (await res.json()) as T;
-  } catch (e) {
-    console.error('API error', path, e);
-    if (path.startsWith('/api/poems/')) throw e;
-    return null;
+const memo = new Map<string, Promise<unknown>>();
+
+async function fetchJson<T>(path: string): Promise<T | null> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(API + path, { headers: { accept: 'application/json' } });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`API ${res.status} ${path}`);
+      return (await res.json()) as T;
+    } catch (e) {
+      if (attempt >= 3) throw e;
+      await new Promise((r) => setTimeout(r, 800 * attempt));
+    }
   }
+}
+
+function get<T>(path: string): Promise<T | null> {
+  if (!memo.has(path)) memo.set(path, fetchJson<T>(path));
+  return memo.get(path) as Promise<T | null>;
 }
 
 export async function getSite(): Promise<Site> {
