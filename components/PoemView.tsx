@@ -14,7 +14,7 @@ import { ArrowLeft, ArrowRight, Copy, Download, Heart, Image as ImageIcon, Link 
 
 type Live = { likes: number; liked: boolean; comments: Comment[] };
 
-export default function PoemView({ poem, site }: { poem: Poem; site: Site }) {
+export default function PoemView({ poem, site, onLive }: { poem: Poem; site: Site; onLive?: (p: Poem | null) => void }) {
   const [live, setLive] = useState<Live>({ likes: poem.likes, liked: false, comments: poem.comment_list });
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [shareText, setShareText] = useState<string | null>(null);
@@ -27,13 +27,17 @@ export default function PoemView({ poem, site }: { poem: Poem; site: Site }) {
   useEffect(() => {
     const cid = clientId();
     api<Poem>(`/api/poems/${poem.id}?cid=${cid}`)
-      .then((p) => setLive({ likes: p.likes, liked: p.liked, comments: p.comment_list }))
-      .catch(() => {});
+      .then((p) => {
+        setLive({ likes: p.likes, liked: p.liked, comments: p.comment_list });
+        onLive?.(p);
+      })
+      .catch((e) => e?.status === 404 && onLive?.(null));
     const key = `barq_v_${poem.id}`;
     if (!sessionStorage.getItem(key)) {
       sessionStorage.setItem(key, '1');
       fetch(`/api/poems/${poem.id}/view`, { method: 'POST' }).catch(() => {});
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poem.id]);
 
   useEffect(() => {

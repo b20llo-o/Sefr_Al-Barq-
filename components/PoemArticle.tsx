@@ -1,4 +1,6 @@
-// صفحة القصيدة: الترويسة والنص والأدوات. تُستعمل في الصفحات المبنية مسبقًا وفي العرض المباشر.
+'use client';
+// صفحة القصيدة: الترويسة والنص والأدوات. تُعرض كما بُنيت، ثم تُحدَّث إن عُدّلت القصيدة بعد البناء.
+import { useState } from 'react';
 import Link from 'next/link';
 import type { Poem, Site } from '@/lib/types';
 import { countLabel, flatVerses, num } from '@/lib/poem';
@@ -6,7 +8,22 @@ import PoemView from './PoemView';
 import Reveal from './Reveal';
 import { Eye } from './icons';
 
-export default function PoemArticle({ poem, site }: { poem: Poem; site: Site }) {
+const SAME: (keyof Poem)[] = ['title', 'body', 'form', 'meter', 'theme', 'intro'];
+
+export default function PoemArticle({ poem: built, site }: { poem: Poem; site: Site }) {
+  const [poem, setPoem] = useState(built);
+  const [gone, setGone] = useState(false);
+  const onLive = (p: Poem | null) => {
+    if (!p) return setGone(true);
+    if (SAME.some((k) => p[k] !== poem[k])) setPoem((old) => ({ ...old, ...p }));
+  };
+  if (gone)
+    return (
+      <div className="mx-auto max-w-xl px-5 py-24 text-center">
+        <h1 className="text-3xl font-bold">لم تعد هذه القصيدة متاحة</h1>
+        <Link href="/diwan" className="mt-8 inline-block rounded-full bg-ink px-6 py-3 font-medium text-bg">فهرس الديوان</Link>
+      </div>
+    );
   const count = flatVerses(poem.body, poem.form).length;
   return (
     <article className="relative isolate px-5 pt-10 sm:pt-14">
@@ -35,7 +52,7 @@ export default function PoemArticle({ poem, site }: { poem: Poem; site: Site }) 
           </div>
         </Reveal>
       </header>
-      <PoemView poem={poem} site={site} />
+      <PoemView poem={poem} site={site} onLive={onLive} />
     </article>
   );
 }

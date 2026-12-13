@@ -2,11 +2,13 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
 import { norm } from '@/lib/poem';
+import { useLivePoems } from '@/lib/live';
 import type { PoemSummary } from '@/lib/types';
 import PoemCard from './PoemCard';
 import { Search, X } from './icons';
 
-export default function PoemIndex({ poems }: { poems: PoemSummary[] }) {
+export default function PoemIndex({ poems: initial }: { poems: PoemSummary[] }) {
+  const poems = useLivePoems(initial);
   const [q, setQ] = useState('');
   const [theme, setTheme] = useState('');
   const themes = useMemo(() => Array.from(new Set(poems.map((p) => p.theme).filter(Boolean))) as string[], [poems]);
