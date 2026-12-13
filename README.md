@@ -54,3 +54,11 @@ npm run dev
 | `ADMIN_PASSWORD` | سرّ | كلمة مرور الإدارة الأولى (تُستبدل بعد تغييرها من اللوحة) |
 | `SESSION_SECRET` | سرّ | مفتاح توقيع جلسات الإدارة |
 | `ASSET_BASE` | نص | رابط مجلد `public/` في المستودع عند إصدار محدد |
+
+## النشر الحالي
+
+- الموقع: <https://sifr-albarqaa.altamohlab00200-147.workers.dev>
+- لوحة الإدارة: <https://sifr-albarqaa.altamohlab00200-147.workers.dev/admin>
+
+لتحديث التصميم بعد تعديل ملفات `public/`: ادفع التعديل إلى GitHub، ثم غيّر قيمة `ASSET_BASE` في إعدادات الـWorker إلى رابط الإصدار الجديد:
+`https://raw.githubusercontent.com/b20llo-o/Sefr_Al-Barq-/<commit>/public/`
