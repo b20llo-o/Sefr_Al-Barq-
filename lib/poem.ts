@@ -77,3 +77,85 @@ export const paragraphs = (s: string | null | undefined) =>
 
 // الكنية مجرورة بعد حرف جر أو مضاف: «أبو البرقاء» ← «أبي البرقاء»
 export const kunyaGen = (k: string) => k.replace(/^(أبو|أبا)(\s)/, 'أبي$2');
+
+// ── القافية ──
+// يُستخرج حرف الرويّ من آخر كلمة في كل عجز: تُحذف ألف الإطلاق، وهاء الوصل بعد متحرك،
+// وياء الإشباع بعد كسر وواوه بعد ضم، ثم يُؤخذ الحرف الأكثر تكرارًا.
+const LETTER_NAMES: Record<string, string> = {
+  ء: 'الهمزة', ا: 'الألف', ب: 'الباء', ت: 'التاء', ث: 'الثاء', ج: 'الجيم', ح: 'الحاء', خ: 'الخاء', د: 'الدال', ذ: 'الذال',
+  ر: 'الراء', ز: 'الزاي', س: 'السين', ش: 'الشين', ص: 'الصاد', ض: 'الضاد', ط: 'الطاء', ظ: 'الظاء', ع: 'العين', غ: 'الغين',
+  ف: 'الفاء', ق: 'القاف', ك: 'الكاف', ل: 'اللام', م: 'الميم', ن: 'النون', ه: 'الهاء', و: 'الواو', ي: 'الياء',
+};
+const VOWEL = /[ً-ِ]/; // فتح وضم وكسر وتنوين
+const MADD = 'اوي';
+
+function rawiOf(line: string): string | null {
+  const word = line.trim().split(/\s+/).pop() || '';
+  const s = word.replace(/ـ/g, '').replace(/[^ء-غف-يً-ٰٟ]/g, '');
+  const t: { c: string; m: string }[] = [];
+  for (const ch of s) {
+    if (/[ً-ٰٟ]/.test(ch)) { if (t.length) t[t.length - 1].m += ch; }
+    else t.push({ c: ch, m: '' });
+  }
+  const marked = t.some((x) => x.m);
+  const last = () => t[t.length - 1];
+  const prev = () => t[t.length - 2];
+  if (t.length > 1 && 'اى'.includes(last().c)) t.pop();
+  if (t.length > 1 && 'هة'.includes(last().c)) {
+    const p = prev();
+    const pMadd = MADD.includes(p.c) && !VOWEL.test(p.m);
+    if (pMadd || p.m.includes('ْ')) return 'ه';
+    if (VOWEL.test(p.m) || !marked) t.pop();
+  }
+  if (t.length > 1 && 'يو'.includes(last().c) && !VOWEL.test(last().m)) {
+    const p = prev();
+    const kasra = last().c === 'ي' ? 'ِ' : 'ُ';
+    if (p.m.includes(kasra) || (!marked && !MADD.includes(p.c))) t.pop();
+  }
+  const c = t.length ? last().c : '';
+  return c ? c.replace(/[أإآؤئ]/, 'ء').replace('ة', 'ه').replace('ى', 'ا') : null;
+}
+
+// اسم حرف الرويّ، مثل «الراء»، أو null إن لم يتبيّن
+export function detectRhyme(body: string | null | undefined, form?: string): string | null {
+  if (form === 'free') return null;
+  const ends = flatVerses(body, form).map((v) => rawiOf(v.b || v.a)).filter(Boolean) as string[];
+  if (ends.length < 2) return null;
+  const counts = new Map<string, number>();
+  for (const e of ends) counts.set(e, (counts.get(e) || 0) + 1);
+  const [top, n] = [...counts].sort((x, y) => y[1] - x[1])[0];
+  return n / ends.length >= 0.6 ? LETTER_NAMES[top] || null : null;
+}
+
+// القافية المُدخلة يدويًا: حرف مفرد يُكتب باسمه («ر» ← «الراء»)، وإلا تُستخرج من النص
+export function rhymeOf(p: { body: string; form: string; rhyme?: string | null }) {
+  const r = String(p.rhyme || '').trim();
+  if (!r) return detectRhyme(p.body, p.form);
+  const one = r.replace(/[ً-ْ]/g, '');
+  return one.length === 1 ? LETTER_NAMES[one.replace(/[أإآؤئ]/, 'ء')] || r : r;
+}
+
+// «من ٣٩ بيتًا»: العدد مع المعدود مجرورًا
+function countGen(n: number, free?: boolean) {
+  const u = free ? ['سطر واحد', 'سطرين', 'أسطر', 'سطرًا', 'سطر'] : ['بيت واحد', 'بيتين', 'أبيات', 'بيتًا', 'بيت'];
+  if (n === 1) return u[0];
+  if (n === 2) return u[1];
+  const r = n % 100;
+  if (n >= 100 && r === 0) return `${num(n)} ${u[4]}`;
+  if (r >= 3 && r <= 10) return `${num(n)} ${u[2]}`;
+  return `${num(n)} ${u[3]}`;
+}
+
+export const meterName = (m: string | null | undefined) => String(m || '').replace(/^بحر\s*/, '').trim();
+
+// نبذة بسيطة: «قصيدة من ٣٩ بيتًا على بحر الكامل، قافيتها الراء.»
+export function poemSummary(p: { body: string; form: string; meter?: string | null; rhyme?: string | null }) {
+  const free = p.form === 'free';
+  const n = flatVerses(p.body, p.form).length;
+  const meter = meterName(p.meter);
+  const rhyme = rhymeOf(p);
+  let s = `${free ? 'قصيدة تفعيلة' : 'قصيدة'} من ${countGen(n, free)}`;
+  if (meter) s += ` على بحر ${meter}`;
+  if (rhyme) s += `، قافيتها ${rhyme}`;
+  return s + '.';
+}

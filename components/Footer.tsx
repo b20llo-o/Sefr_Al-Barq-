@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { LogoMark } from './Logo';
+import PoetPhoto from './PoetPhoto';
 import type { Site } from '@/lib/types';
 import { kunyaGen } from '@/lib/poem';
 
@@ -10,7 +10,7 @@ export default function Footer({ site }: { site: Site }) {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-3">
-            <LogoMark size={44} className="text-ink" />
+            <PoetPhoto size={48} />
             <div>
               <p className="text-xl font-bold">{site.site_title}</p>
               <p className="text-sm text-muted">{site.site_tagline}</p>

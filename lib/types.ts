@@ -20,6 +20,7 @@ export type PoemSummary = {
   body: string;
   form: 'amudi' | 'free';
   meter: string | null;
+  rhyme?: string | null;
   theme: string | null;
   written_at: string | null;
   place: string | null;

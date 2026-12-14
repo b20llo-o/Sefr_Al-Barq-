@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, useMotionValueEvent, useScroll } from 'motion/react';
 import { useState } from 'react';
-import { LogoMark } from './Logo';
+import PoetPhoto from './PoetPhoto';
 import ThemeToggle from './ThemeToggle';
 
 const NAV = [
@@ -26,8 +26,8 @@ export default function Header() {
     >
       <div className={`mx-auto flex max-w-6xl items-center justify-between px-5 transition-all duration-500 ${scrolled ? 'h-16' : 'h-20'}`}>
         <Link href="/" className="group flex items-center gap-2.5" aria-label="سِفرُ البرقاء — الرئيسية">
-          <motion.span whileHover={{ rotate: -6, scale: 1.06 }} transition={{ type: 'spring', stiffness: 300, damping: 15 }} className="text-ink">
-            <LogoMark size={36} />
+          <motion.span whileHover={{ scale: 1.08 }} transition={{ type: 'spring', stiffness: 300, damping: 15 }} className="flex">
+            <PoetPhoto size={38} />
           </motion.span>
           <span className="text-[1.12rem] font-bold tracking-tight sm:text-[1.2rem]">سِفرُ البرقاء</span>
         </Link>

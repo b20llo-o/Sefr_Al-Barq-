@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getPoems, getSite } from '@/lib/api';
 import { flatVerses, splitList, paragraphs, verseText, kunyaGen } from '@/lib/poem';
-import { LogoMark } from '@/components/Logo';
+import PoetPhoto from '@/components/PoetPhoto';
 import Reveal from '@/components/Reveal';
 import PoemText from '@/components/PoemText';
 import HomeLive from '@/components/HomeLive';
@@ -35,8 +35,8 @@ export default async function Home() {
           <span style={{ width: 420, height: 420, top: 120, left: -160, background: 'color-mix(in srgb, var(--sand) 45%, transparent)', animationDelay: '-8s' }} />
         </div>
         <div className="mx-auto max-w-4xl px-5 pb-20 pt-14 text-center sm:pt-20">
-          <div className="mx-auto mb-7 grid size-28 place-items-center rounded-[2rem] border border-line bg-surface/80 text-ink shadow-soft backdrop-blur sm:size-32">
-            <LogoMark size={84} animated title={site.site_title} />
+          <div className="mx-auto mb-7 w-fit rounded-full shadow-soft">
+            <PoetPhoto size={128} animated alt={`${site.poet_kunya} في طفولته`} />
           </div>
           <Reveal delay={0.15}>
             <p className="mb-3 text-sm font-medium tracking-wide text-sage-deep">{site.site_tagline}</p>
@@ -80,7 +80,6 @@ export default async function Home() {
       {/* ── عن الشاعر ── */}
       <section className="mx-auto mt-28 max-w-6xl px-5">
         <Reveal className="relative overflow-hidden rounded-3xl bg-ink px-6 py-12 text-bg sm:px-12 sm:py-14">
-          <LogoMark size={260} className="pointer-events-none absolute -bottom-16 -left-10 text-bg opacity-[0.06]" />
           <div className="relative grid gap-8 md:grid-cols-[1.2fr_1fr] md:items-center">
             <div>
               <p className="text-sm font-medium text-sand">عن الشاعر</p>

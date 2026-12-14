@@ -199,11 +199,13 @@ const clean = (s, max) =>
 // ───────────────────────── الواجهة البرمجية ─────────────────────────
 
 const LIST_SQL = `
-  SELECT p.id, p.title, p.body, p.form, p.meter, p.theme, p.written_at, p.place, p.views, p.status, p.sort,
+  SELECT p.id, p.title, p.body, p.form, p.meter, p.rhyme, p.theme, p.written_at, p.place, p.views, p.status, p.sort,
          p.created_at, p.updated_at,
          (SELECT COUNT(*) FROM likes l WHERE l.poem_id = p.id) AS likes,
          (SELECT COUNT(*) FROM comments c WHERE c.poem_id = p.id AND c.approved = 1) AS comments
   FROM poems p`;
+// القصيدة الواحدة تحمل تقديمها أيضًا
+const POEM_SQL = LIST_SQL.replace('p.theme,', 'p.theme, p.intro,');
 
 async function api(req, env, url, path, ctx) {
   const method = req.method;
@@ -225,7 +227,7 @@ async function api(req, env, url, path, ctx) {
   if ((m = path.match(/^\/api\/poems\/(\d+)$/)) && method === 'GET') {
     const id = Number(m[1]);
     const cid = clean(url.searchParams.get('cid'), 64);
-    const poem = await env.DB.prepare(`${LIST_SQL} WHERE p.id = ? AND p.status = 'published'`).bind(id).first();
+    const poem = await env.DB.prepare(`${POEM_SQL} WHERE p.id = ? AND p.status = 'published'`).bind(id).first();
     if (!poem) return fail('القصيدة غير موجودة', 404);
     const [order, comments, liked] = await env.DB.batch([
       env.DB.prepare("SELECT id, title FROM poems WHERE status = 'published' ORDER BY sort DESC, id DESC"),
@@ -328,6 +330,7 @@ const POEM_FIELDS = {
   body: 60000,
   form: 10,
   meter: 60,
+  rhyme: 40,
   theme: 60,
   intro: 4000,
   written_at: 80,
@@ -346,8 +349,8 @@ function poemInput(b) {
 }
 const insertPoem = (env, p) =>
   env.DB.prepare(
-    'INSERT INTO poems (title, body, form, meter, theme, intro, written_at, place, status, sort) VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id'
-  ).bind(p.title, p.body, p.form, p.meter, p.theme, p.intro, p.written_at, p.place, p.status, p.sort);
+    'INSERT INTO poems (title, body, form, meter, rhyme, theme, intro, written_at, place, status, sort) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id'
+  ).bind(p.title, p.body, p.form, p.meter, p.rhyme, p.theme, p.intro, p.written_at, p.place, p.status, p.sort);
 
 async function adminApi(req, env, path, method, url) {
   let m;
@@ -399,9 +402,9 @@ async function adminApi(req, env, path, method, url) {
       const { p, error } = poemInput(await readJson(req));
       if (error) return fail(error);
       await env.DB.prepare(
-        "UPDATE poems SET title=?, body=?, form=?, meter=?, theme=?, intro=?, written_at=?, place=?, status=?, sort=?, updated_at=datetime('now') WHERE id=?"
+        "UPDATE poems SET title=?, body=?, form=?, meter=?, rhyme=?, theme=?, intro=?, written_at=?, place=?, status=?, sort=?, updated_at=datetime('now') WHERE id=?"
       )
-        .bind(p.title, p.body, p.form, p.meter, p.theme, p.intro, p.written_at, p.place, p.status, p.sort, id)
+        .bind(p.title, p.body, p.form, p.meter, p.rhyme, p.theme, p.intro, p.written_at, p.place, p.status, p.sort, id)
         .run();
       return json({ id });
     }

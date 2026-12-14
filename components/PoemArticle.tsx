@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import type { Poem, Site } from '@/lib/types';
-import { countLabel, flatVerses, num } from '@/lib/poem';
+import { countLabel, flatVerses, meterName, num, rhymeOf } from '@/lib/poem';
 import PoemView from './PoemView';
 import Reveal from './Reveal';
 import { Eye } from './icons';
 
-const SAME: (keyof Poem)[] = ['title', 'body', 'form', 'meter', 'theme', 'intro'];
+const SAME: (keyof Poem)[] = ['title', 'body', 'form', 'meter', 'rhyme', 'theme', 'intro'];
 
 export default function PoemArticle({ poem: built, site }: { poem: Poem; site: Site }) {
   const [poem, setPoem] = useState(built);
@@ -25,6 +25,7 @@ export default function PoemArticle({ poem: built, site }: { poem: Poem; site: S
       </div>
     );
   const count = flatVerses(poem.body, poem.form).length;
+  const rhyme = rhymeOf(poem);
   return (
     <article className="relative isolate px-5 pt-10 sm:pt-14">
       <div className="glow" aria-hidden>
@@ -40,7 +41,8 @@ export default function PoemArticle({ poem: built, site }: { poem: Poem; site: S
           <h1 className="text-4xl font-bold leading-tight sm:text-5xl">{poem.title}</h1>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm text-muted">
             {poem.theme && <span className="rounded-full bg-sage-soft px-3 py-0.5 font-medium text-sage-deep">{poem.theme}</span>}
-            {poem.meter && <span>بحر {poem.meter.replace(/^بحر\s*/, '')}</span>}
+            {poem.meter && <span>بحر {meterName(poem.meter)}</span>}
+            {rhyme && <span>قافية {rhyme}</span>}
             <span>{countLabel(count, poem.form === 'free')}</span>
             <span className="flex items-center gap-1"><Eye width={16} height={16} />{num(poem.views)}</span>
           </div>

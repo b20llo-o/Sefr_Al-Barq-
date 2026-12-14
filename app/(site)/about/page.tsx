@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getSite } from '@/lib/api';
 import { paragraphs, splitList } from '@/lib/poem';
-import { LogoMark } from '@/components/Logo';
+import PoetPhoto from '@/components/PoetPhoto';
 import Reveal from '@/components/Reveal';
 import { ArrowLeft, Cap, Globe, Pin } from '@/components/icons';
 
@@ -19,8 +19,8 @@ export default async function About() {
       </div>
       <div className="mx-auto max-w-3xl">
         <Reveal className="text-center">
-          <div className="mx-auto mb-6 grid size-24 place-items-center rounded-[1.75rem] border border-line bg-surface text-ink shadow-soft">
-            <LogoMark size={64} animated />
+          <div className="mx-auto mb-6 w-fit rounded-full shadow-soft">
+            <PoetPhoto size={144} animated alt={`${site.poet_kunya} في طفولته`} />
           </div>
           <p className="text-sm font-medium text-sage-deep">عن الشاعر</p>
           <h1 className="mt-2 text-5xl font-bold sm:text-6xl">{site.poet_kunya}</h1>

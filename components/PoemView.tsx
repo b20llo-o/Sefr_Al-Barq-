@@ -9,8 +9,7 @@ import PoemText from './PoemText';
 import Sheet from './Sheet';
 import Comments from './Comments';
 import { toast } from './Toaster';
-import { CARD_THEMES, drawVerseCard, type CardTheme } from './verseCard';
-import { ArrowLeft, ArrowRight, Copy, Download, Heart, Image as ImageIcon, Link as LinkIcon, Share, X } from './icons';
+import { ArrowLeft, ArrowRight, Copy, Heart, Link as LinkIcon, Share, X } from './icons';
 
 type Live = { likes: number; liked: boolean; comments: Comment[] };
 
@@ -18,7 +17,6 @@ export default function PoemView({ poem, site, onLive }: { poem: Poem; site: Sit
   const [live, setLive] = useState<Live>({ likes: poem.likes, liked: false, comments: poem.comment_list });
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [shareText, setShareText] = useState<string | null>(null);
-  const [cardVerses, setCardVerses] = useState<Verse[] | null>(null);
   const [burst, setBurst] = useState(0);
   const verses = useMemo(() => flatVerses(poem.body, poem.form), [poem.body, poem.form]);
   const url = typeof window !== 'undefined' ? `${location.origin}/poem/${poem.id}` : `/poem/${poem.id}`;
@@ -87,17 +85,8 @@ export default function PoemView({ poem, site, onLive }: { poem: Poem; site: Sit
 
   return (
     <>
-      <div className="mx-auto max-w-4xl">
-        <PoemText body={poem.body} form={poem.form} selected={selected} onToggle={toggle} />
-        {place && (
-          <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="mt-10 text-center font-poem text-muted">
-            — {place} —
-          </motion.p>
-        )}
-      </div>
-
       {/* أدوات */}
-      <div className="no-print mx-auto mt-12 flex max-w-3xl flex-wrap items-center justify-center gap-2.5">
+      <div className="no-print mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2.5">
         <motion.button
           type="button"
           onClick={toggleLike}
@@ -129,13 +118,21 @@ export default function PoemView({ poem, site, onLive }: { poem: Poem; site: Sit
         </motion.button>
         <button type="button" onClick={copyPoem} className={btn}><Copy />نسخ</button>
         <button type="button" onClick={() => setShareText('')} className={btn}><Share />نشر</button>
-        <button type="button" onClick={() => setCardVerses(chosen.length ? chosen : verses.slice(0, Math.min(2, verses.length)))} className={btn}><ImageIcon />بطاقة</button>
         <div className="inline-flex overflow-hidden rounded-full border border-line bg-surface" role="group" aria-label="حجم الخط">
           <button type="button" onClick={() => scale(0.1)} aria-label="تكبير الخط" className="px-3.5 py-2.5 text-ink-2 transition-colors hover:bg-bg-2">أ+</button>
           <button type="button" onClick={() => scale(-0.1)} aria-label="تصغير الخط" className="border-r border-line px-3.5 py-2.5 text-ink-2 transition-colors hover:bg-bg-2">أ−</button>
         </div>
       </div>
-      <p className="no-print mt-4 text-center text-xs text-muted">انقر على أي بيت لتحديده، ثم انسخه أو انشره أو اصنع منه بطاقة.</p>
+      <p className="no-print mb-12 mt-4 text-center text-xs text-muted">انقر على أي بيت لتحديده، ثم انسخه أو انشره.</p>
+
+      <div className="mx-auto max-w-4xl">
+        <PoemText body={poem.body} form={poem.form} selected={selected} onToggle={toggle} />
+        {place && (
+          <motion.p initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="mt-10 text-center font-poem text-muted">
+            — {place} —
+          </motion.p>
+        )}
+      </div>
 
       {/* التنقل */}
       {(poem.prev || poem.next) && (
@@ -172,7 +169,6 @@ export default function PoemView({ poem, site, onLive }: { poem: Poem; site: Sit
             <span className="px-3 text-sm opacity-80">حُدِّد {num(selected.size)}</span>
             {[
               ['نسخ', async () => toast((await copyText(`${chosen.map(verseText).join('\n')}\n\n${attribution}\n${url}`)) ? 'نُسخت الأبيات' : 'تعذّر النسخ')],
-              ['بطاقة', () => setCardVerses(chosen)],
               ['مشاركة', () => setShareText(`${chosen.map(verseText).join('\n')}\n\n${attribution}`)],
             ].map(([label, fn]) => (
               <button key={label as string} type="button" onClick={fn as () => void} className="rounded-full px-3.5 py-2 text-sm transition-colors hover:bg-bg/15">
@@ -187,7 +183,6 @@ export default function PoemView({ poem, site, onLive }: { poem: Poem; site: Sit
       </AnimatePresence>
 
       <ShareSheet open={shareText !== null} onClose={() => setShareText(null)} poem={poem} site={site} url={url} custom={shareText || ''} first={verses[0]} />
-      <CardSheet verses={cardVerses} onClose={() => setCardVerses(null)} poem={poem} site={site} url={url} />
     </>
   );
 }
@@ -225,92 +220,6 @@ function ShareSheet({ open, onClose, poem, site, url, custom, first }: { open: b
           <LinkIcon width={17} height={17} /> نسخ
         </button>
       </div>
-    </Sheet>
-  );
-}
-
-function CardSheet({ verses, onClose, poem, site, url }: { verses: Verse[] | null; onClose: () => void; poem: Poem; site: Site; url: string }) {
-  const [theme, setTheme] = useState<CardTheme>('ivory');
-  const [img, setImg] = useState<string>('');
-  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
-  const tooMany = (verses?.length || 0) > 6;
-
-  useEffect(() => {
-    if (!verses || tooMany) return;
-    let alive = true;
-    setImg('');
-    drawVerseCard({ verses, title: poem.title, kunya: site.poet_kunya, site: `${site.site_title} — ${location.host}`, theme }).then((c) => {
-      if (!alive) return;
-      setCanvas(c);
-      setImg(c.toDataURL('image/png'));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [verses, theme, poem.title, site, tooMany]);
-
-  const fname = `البرقاء-${poem.title.replace(/[\\/:*?"<>|\s]+/g, '-')}.png`;
-  const blob = () => new Promise<Blob>((r) => canvas!.toBlob((b) => r(b!), 'image/png'));
-  function download(b: Blob) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b);
-    a.download = fname;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    toast('حُفظت البطاقة');
-  }
-
-  return (
-    <Sheet open={!!verses} onClose={onClose} title="بطاقة الأبيات" wide>
-      {tooMany ? (
-        <p className="py-6 text-center text-muted">اختر ستة أبيات على الأكثر لتصنع منها بطاقة.</p>
-      ) : (
-        <>
-          <div className="relative grid aspect-square place-items-center overflow-hidden rounded-2xl bg-bg-2">
-            <AnimatePresence mode="wait">
-              {img ? (
-                <motion.img key={img.slice(-40)} src={img} alt="بطاقة الأبيات" initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="h-full w-full object-contain" />
-              ) : (
-                <motion.span key="l" className="size-7 rounded-full border-2 border-line border-t-sage-deep" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.8, ease: 'linear' }} />
-              )}
-            </AnimatePresence>
-          </div>
-          <div className="my-4 flex justify-center gap-3" role="group" aria-label="لون البطاقة">
-            {(Object.keys(CARD_THEMES) as CardTheme[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setTheme(k)}
-                title={CARD_THEMES[k].label}
-                aria-label={CARD_THEMES[k].label}
-                aria-pressed={theme === k}
-                className={`size-9 rounded-full border-2 transition-transform hover:scale-110 ${theme === k ? 'scale-110 border-sage-deep ring-4 ring-sage/20' : 'border-line'}`}
-                style={{ background: CARD_THEMES[k].bg }}
-              />
-            ))}
-          </div>
-          <div className="flex flex-wrap justify-center gap-2.5">
-            <button
-              type="button"
-              disabled={!canvas}
-              onClick={async () => {
-                const b = await blob();
-                const file = new File([b], fname, { type: 'image/png' });
-                if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file], title: poem.title, text: url }).catch(() => {});
-                else download(b);
-              }}
-              className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 font-medium text-bg disabled:opacity-50"
-            >
-              <Share width={18} height={18} /> مشاركة الصورة
-            </button>
-            <button type="button" disabled={!canvas} onClick={async () => download(await blob())} className="inline-flex items-center gap-2 rounded-full border border-line px-5 py-2.5 font-medium text-ink-2 hover:border-sage">
-              <Download width={18} height={18} /> تنزيل
-            </button>
-          </div>
-        </>
-      )}
     </Sheet>
   );
 }

@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS poems (
   body        TEXT NOT NULL,
   form        TEXT NOT NULL DEFAULT 'amudi',      -- amudi = عمودي (صدر وعجز) | free = تفعيلة / حر
   meter       TEXT,                               -- البحر
+  rhyme       TEXT,                               -- القافية (اسم حرف الرويّ)؛ فارغة = تُستخرج تلقائيًا
   theme       TEXT,                               -- الغرض
   intro       TEXT,                               -- مناسبة القصيدة / تقديم
   written_at  TEXT,                               -- تاريخ الكتابة (نص حر)

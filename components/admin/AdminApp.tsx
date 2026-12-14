@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api as rawApi } from '@/lib/client';
-import { ago, countLabel, flatVerses, norm, num, parsePoem, isAmudi } from '@/lib/poem';
+import { ago, countLabel, detectRhyme, flatVerses, norm, num, parsePoem, isAmudi } from '@/lib/poem';
 import type { AdminPoem, Site } from '@/lib/types';
-import { LogoMark } from '../Logo';
+import PoetPhoto from '../PoetPhoto';
 import PoemText from '../PoemText';
 import ThemeToggle from '../ThemeToggle';
 import { toast } from '../Toaster';
@@ -73,7 +73,7 @@ function Login({ onLogin }: { onLogin: (t: string) => void }) {
         }}
         className="w-full max-w-sm rounded-3xl border border-line bg-surface p-8 text-center shadow-soft"
       >
-        <LogoMark size={64} animated className="mx-auto text-ink" />
+        <PoetPhoto size={80} animated className="mx-auto" />
         <h1 className="mt-4 text-2xl font-bold">لوحة الديوان</h1>
         <p className="mb-6 mt-1 text-sm text-muted">هذه الصفحة خاصة بصاحب الديوان.</p>
         <label className="block text-start text-sm font-medium text-ink-2" htmlFor="pw">كلمة المرور</label>
@@ -129,7 +129,7 @@ function Shell({ token, setToken, logout }: { token: string; setToken: (t: strin
       <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5">
           <Link href="/" target="_blank" className="flex items-center gap-2.5">
-            <LogoMark size={32} className="text-ink" />
+            <PoetPhoto size={34} />
             <span className="font-bold">لوحة البرقاء</span>
           </Link>
           <span className="flex-1" />
@@ -341,8 +341,8 @@ function PoemsTab({ call, go, refreshSite }: Ctx) {
 }
 
 // ── المحرر ──
-type Draft = { title: string; body: string; form: 'amudi' | 'free'; meter: string; theme: string; intro: string; written_at: string; place: string; status: 'published' | 'draft'; sort: string };
-const EMPTY: Draft = { title: '', body: '', form: 'amudi', meter: '', theme: '', intro: '', written_at: '', place: '', status: 'published', sort: '0' };
+type Draft = { title: string; body: string; form: 'amudi' | 'free'; meter: string; rhyme: string; theme: string; intro: string; written_at: string; place: string; status: 'published' | 'draft'; sort: string };
+const EMPTY: Draft = { title: '', body: '', form: 'amudi', meter: '', rhyme: '', theme: '', intro: '', written_at: '', place: '', status: 'published', sort: '0' };
 
 function Editor({ call, go, dirty, refreshSite, id: initialId }: Ctx & { id: number | null }) {
   const [id, setId] = useState(initialId);
@@ -355,7 +355,7 @@ function Editor({ call, go, dirty, refreshSite, id: initialId }: Ctx & { id: num
     call<AdminPoem[]>('/api/admin/poems').then((ps) => setThemes(Array.from(new Set([...THEMES, ...(ps.map((p) => p.theme).filter(Boolean) as string[])])))).catch(() => {});
     if (initialId)
       call<AdminPoem>(`/api/admin/poems/${initialId}`)
-        .then((p) => setD({ title: p.title, body: p.body, form: p.form, meter: p.meter || '', theme: p.theme || '', intro: p.intro || '', written_at: p.written_at || '', place: p.place || '', status: p.status, sort: String(p.sort || 0) }))
+        .then((p) => setD({ title: p.title, body: p.body, form: p.form, meter: p.meter || '', rhyme: p.rhyme || '', theme: p.theme || '', intro: p.intro || '', written_at: p.written_at || '', place: p.place || '', status: p.status, sort: String(p.sort || 0) }))
         .catch((e) => toast((e as Error).message));
   }, [initialId, call]);
 
@@ -428,6 +428,7 @@ function Editor({ call, go, dirty, refreshSite, id: initialId }: Ctx & { id: num
               </div>
             </div>
             {F({ label: 'البحر', children: <input className={input} list="meters" value={d.meter} onChange={(e) => set('meter', e.target.value)} placeholder="مثلًا: الكامل" /> })}
+            {F({ label: 'القافية (حرف الرويّ)', help: 'تُستخرج تلقائيًا من النص؛ اكتبها هنا فقط إن أردت تصحيحها.', children: <input className={input} value={d.rhyme} onChange={(e) => set('rhyme', e.target.value)} placeholder={detectRhyme(d.body, d.form) || 'مثلًا: الراء'} /> })}
             {F({ label: 'الغرض', children: <input className={input} list="themes" value={d.theme} onChange={(e) => set('theme', e.target.value)} placeholder="مثلًا: حنين" /> })}
             {F({ label: 'أولوية الظهور', help: 'الرقم الأكبر يظهر أولًا. اتركه ٠ للترتيب حسب الأحدث.', children: <input className={input} type="number" step={1} value={d.sort} onChange={(e) => set('sort', e.target.value)} /> })}
             {F({
@@ -615,14 +616,14 @@ function SettingsTab({ call, dirty, refreshSite }: Ctx) {
 // ── أدوات ──
 type ImportPoem = Partial<Draft> & { title: string; body: string };
 function parseImport(text: string): ImportPoem[] {
-  const KEYS: Record<string, keyof Draft> = { 'البحر': 'meter', 'الغرض': 'theme', 'المكان': 'place', 'التاريخ': 'written_at', 'تقديم': 'intro', 'المناسبة': 'intro', 'الشكل': 'form' };
+  const KEYS: Record<string, keyof Draft> = { 'البحر': 'meter', 'القافية': 'rhyme', 'الروي': 'rhyme', 'الغرض': 'theme', 'المكان': 'place', 'التاريخ': 'written_at', 'تقديم': 'intro', 'المناسبة': 'intro', 'الشكل': 'form' };
   return text.replace(/\r/g, '').split(/^\s*={3,}\s*$/m).map((block) => {
     const lines = block.split('\n');
     while (lines.length && !lines[0].trim()) lines.shift();
     if (!lines.length) return null;
     const p: Record<string, string> = { title: lines.shift()!.replace(/^#+\s*/, '').trim(), status: 'published' };
     while (lines.length) {
-      const m = lines[0].trim().match(/^(البحر|الغرض|المكان|التاريخ|تقديم|المناسبة|الشكل)\s*[:：]\s*(.*)$/);
+      const m = lines[0].trim().match(/^(البحر|القافية|الروي|الغرض|المكان|التاريخ|تقديم|المناسبة|الشكل)\s*[:：]\s*(.*)$/);
       if (!m) break;
       p[KEYS[m[1]]] = m[2].trim();
       lines.shift();
